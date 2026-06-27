@@ -84,6 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $fecha = ($_POST['fecha_pago'] ?? '') !== '' ? $_POST['fecha_pago'] : null;
         $ref   = limpiar($_POST['referencia'] ?? '', 120);
         $notas = limpiar($_POST['notas'] ?? '', 2000);
+        $rcPanel = limpiar($_POST['rc'] ?? '', 60); // RC capturado en el panel
 
         $estado     = $f['estado'];
         $verAt      = $f['verificado_at'];
@@ -183,6 +184,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ':faa' => $factAplAt, ':fap' => $factAplPor,
             ':v2' => $valor, ':id' => $id,
         ]);
+
+        // Sincronizar el RC del panel con la factura del soporte (fuente central).
+        // Si la factura ya tenia OTRO RC, rc_set_factura() genera notificacion.
+        if (!empty($rcPanel) && function_exists('rc_set_factura')) {
+            $facParaRc = trim((string) ($factAplRef ?: ($f['numero_factura'] ?? '')));
+            if ($facParaRc !== '') {
+                $tipoParaRc = (string) ($factAplTabla ?: '');
+                rc_set_factura($facParaRc, $rcPanel, $tipoParaRc !== '' ? $tipoParaRc : null, $u['nombre'] ?? null);
+            }
+        }
+
         if ($avisoCartera !== '') {
             redir('ver.php?id=' . $id . '&e=cartera&m=' . urlencode($avisoCartera));
         }
@@ -212,6 +224,12 @@ if ($carteraOn && !$yaAplicada) {
     // Asi, si el cliente puso mal la factura pero el codigo real esta en el archivo, igual cruza.
     $candidatos = [];
     $fuentes = [(string) ($f['numero_factura'] ?? ''), (string) ($f['referencia'] ?? '')];
+    // RC actual de la factura del soporte (para precargar el campo RC del panel)
+    $rcActualPanel = '';
+    if (function_exists('rc_de_factura')) {
+        $facRcPre = trim((string) (($f['factura_aplicada_ref'] ?? '') ?: ($f['numero_factura'] ?? '')));
+        if ($facRcPre !== '') { $rcActualPanel = (string) (rc_de_factura($facRcPre) ?? ''); }
+    }
     // Extraer referencias_posibles del ocr_json
     if (!empty($f['ocr_json'])) {
         $oj = json_decode((string) $f['ocr_json'], true);
@@ -594,6 +612,15 @@ require __DIR__ . '/header.php';
           <label style="font-size:.8rem">Referencia</label>
           <input type="text" name="referencia" <?= $dis ?> value="<?= e($f['referencia'] ?? '') ?>"
                  style="width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font:inherit">
+        </div>
+        <div>
+          <label style="font-size:.8rem">RC (Recibo de caja)</label>
+          <input type="text" name="rc" maxlength="60" <?= $dis ?> value="<?= e($rcActualPanel ?? '') ?>"
+                 placeholder="N° de recibo de caja"
+                 style="width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font:inherit">
+          <?php if ($rcActualPanel !== ''): ?>
+            <small style="color:var(--muted);font-size:.72rem">Vinculado a la factura. Cambiarlo se refleja en Pagados.</small>
+          <?php endif; ?>
         </div>
       </div>
 
