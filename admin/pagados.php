@@ -334,6 +334,29 @@ if ($rows) {
         } catch (Throwable $e) { /* noop */ }
     }
 }
+// --- PDF del recibo de caja: mapa factura -> id en rc_pdfs (para enlazar al PDF) ---
+$rcPdfIdPorFactura = [];
+if ($rcPorFactura) {
+    // RCs unicos que ya tenemos por factura
+    $rcsUnicos = array_values(array_unique(array_map('strval', $rcPorFactura)));
+    if ($rcsUnicos) {
+        $phRc = implode(',', array_fill(0, count($rcsUnicos), '?'));
+        $rcToPdfId = [];
+        try {
+            $stPdf = db()->prepare("SELECT rc, id FROM rc_pdfs WHERE rc IN ($phRc)");
+            $stPdf->execute($rcsUnicos);
+            foreach ($stPdf->fetchAll() as $rp) {
+                $rck = trim((string) $rp['rc']);
+                if ($rck !== '' && !isset($rcToPdfId[$rck])) { $rcToPdfId[$rck] = (int) $rp['id']; }
+            }
+        } catch (Throwable $e) { /* si falla, simplemente no hay enlaces a PDF */ }
+        // mapear factura -> id del pdf, via su numero de rc
+        foreach ($rcPorFactura as $fac => $rcNum) {
+            $rcNum = (string) $rcNum;
+            if (isset($rcToPdfId[$rcNum])) { $rcPdfIdPorFactura[$fac] = $rcToPdfId[$rcNum]; }
+        }
+    }
+}
 $paginas = max(1, (int) ceil($total / $por));
 
 require __DIR__ . '/header.php';
@@ -443,7 +466,12 @@ function pag_url(array $extra = []): string
               $rcVal = $facCruce !== '' ? ($rcPorFactura[$facCruce] ?? '') : '';
             ?>
             <?php if ($rcVal !== ''): ?>
-              <strong style="color:#2E7D4F"><?= e($rcVal) ?></strong>
+              <?php $pdfId = $facCruce !== '' ? ($rcPdfIdPorFactura[$facCruce] ?? 0) : 0; ?>
+              <?php if ($pdfId): ?>
+                <a href="recibos_caja.php?descargar=<?= (int) $pdfId ?>" target="_blank" rel="noopener" title="Ver el PDF del recibo de caja" style="color:#2E7D4F;font-weight:700;text-decoration:none;border-bottom:1px dotted #2E7D4F"><?= e($rcVal) ?> &#128196;</a>
+              <?php else: ?>
+                <strong style="color:#2E7D4F"><?= e($rcVal) ?></strong>
+              <?php endif; ?>
               <?php if ($facCruce !== ''): ?>
               <form method="post" style="display:inline;margin-left:4px">
                 <?php if (function_exists('csrf_campo')) { echo csrf_campo(); } ?>
