@@ -268,10 +268,10 @@ require __DIR__ . '/header.php';
 
 <?php if ($editResult !== null): ?>
   <div class="resumen panel">
-    <strong style="color:#2E7D4F">✓ RC <?= e($editResult['rc']) ?> actualizado.</strong>
+    <strong style="color:var(--accent)">✓ RC <?= e($editResult['rc']) ?> actualizado.</strong>
     <p style="margin:6px 0 0">Facturas vinculadas: <strong><?= $editResult['guardadas'] ? e(implode(', ', $editResult['guardadas'])) : '(ninguna)' ?></strong></p>
     <?php if (!empty($editResult['no_existen'])): ?>
-      <p style="margin:6px 0 0;color:#B26B00">⚠️ Se guardaron pero NO existen en facturación: <strong><?= e(implode(', ', $editResult['no_existen'])) ?></strong> (revisa que estén bien escritas).</p>
+      <p style="margin:6px 0 0;color:var(--amber)">⚠️ Se guardaron pero NO existen en facturación: <strong><?= e(implode(', ', $editResult['no_existen'])) ?></strong> (revisa que estén bien escritas).</p>
     <?php endif; ?>
   </div>
 <?php endif; ?>
@@ -280,33 +280,75 @@ require __DIR__ . '/header.php';
   <div class="resumen panel">
     <strong>Resultado de la subida:</strong>
     <ul style="margin:8px 0 0;padding-left:18px">
-      <li style="color:#2E7D4F"><?= count($resumen['oks']) ?> subido(s)<?= $resumen['oks'] ? ': ' . e(implode(', ', $resumen['oks'])) : '' ?></li>
-      <?php if ($resumen['ya']): ?><li style="color:#B26B00"><?= count($resumen['ya']) ?> ya existían (no se reemplazaron): <?= e(implode(', ', $resumen['ya'])) ?></li><?php endif; ?>
+      <li style="color:var(--accent)"><?= count($resumen['oks']) ?> subido(s)<?= $resumen['oks'] ? ': ' . e(implode(', ', $resumen['oks'])) : '' ?></li>
+      <?php if ($resumen['ya']): ?><li style="color:var(--amber)"><?= count($resumen['ya']) ?> ya existían (no se reemplazaron): <?= e(implode(', ', $resumen['ya'])) ?></li><?php endif; ?>
       <?php if ($resumen['errs']): ?><li style="color:#B3402F"><?= count($resumen['errs']) ?> con problema: <?= e(implode(' · ', $resumen['errs'])) ?></li><?php endif; ?>
     </ul>
   </div>
 <?php endif; ?>
 
-<form method="post" enctype="multipart/form-data" class="subir panel">
+<form method="post" enctype="multipart/form-data" class="panel rc-subir">
   <?= csrf_campo() ?>
   <input type="hidden" name="accion" value="subir">
-  <div class="subir-in">
+  <div class="rc-subir-info">
+    <div class="rc-subir-ico">⬆</div>
     <div>
       <strong>Subir recibos de caja (PDF)</strong>
-      <p>Hasta <strong>20 archivos</strong> por tanda, máximo <strong>2 MB</strong> cada uno. El nombre debe contener el número de RC.</p>
+      <p>Hasta <strong>20 archivos</strong> por tanda · máximo <strong>2 MB</strong> cada uno. El nombre debe contener el número de RC.</p>
     </div>
-    <div class="subir-acc">
+  </div>
+  <div class="rc-subir-acc">
+    <label class="rc-file">
       <input type="file" name="pdfs[]" accept="application/pdf" multiple required>
-      <button class="btn" type="submit">Subir lote</button>
-    </div>
+    </label>
+    <button class="btn" type="submit">Subir lote</button>
   </div>
 </form>
 
-<form method="get" class="buscador panel" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-  <input type="text" name="q" value="<?= e($q) ?>" placeholder="Buscar por RC, factura o nombre de archivo…" style="flex:1;min-width:240px;padding:9px 12px;border:1px solid #ccc;border-radius:8px">
+<form method="get" class="rc-search">
+  <span class="rc-search-ico" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+  </span>
+  <input type="text" name="q" value="<?= e($q) ?>" placeholder="Buscar por RC, factura o nombre de archivo…">
   <button class="btn" type="submit">Buscar</button>
   <?php if ($q !== ''): ?><a class="btn gh" href="recibos_caja.php">Limpiar</a><?php endif; ?>
 </form>
+
+<style>
+  /* ===== Bloque subir ===== */
+  .rc-subir{display:flex;align-items:center;justify-content:space-between;gap:20px;
+    flex-wrap:wrap;padding:20px 22px;margin-bottom:18px}
+  .rc-subir-info{display:flex;align-items:center;gap:16px;min-width:260px;flex:1}
+  .rc-subir-ico{flex:0 0 auto;width:46px;height:46px;border-radius:12px;
+    background:var(--brand-soft);color:var(--brand-d);display:grid;place-items:center;
+    font-size:1.25rem;font-weight:800}
+  .rc-subir-info strong{display:block;font-size:1rem;color:var(--text);margin-bottom:3px}
+  .rc-subir-info p{margin:0;color:var(--muted);font-size:.84rem;line-height:1.45}
+  .rc-subir-info p strong{display:inline;color:var(--text-2)}
+  .rc-subir-acc{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .rc-file{display:inline-flex;align-items:center}
+  .rc-file input[type=file]{font:inherit;font-size:.84rem;color:var(--text-2);max-width:230px}
+  .rc-file input[type=file]::file-selector-button{font:inherit;font-weight:600;font-size:.82rem;
+    padding:8px 14px;margin-right:10px;border:1px solid var(--line-2);border-radius:9px;
+    background:#fff;color:var(--text-2);cursor:pointer;transition:background .15s,border-color .15s}
+  .rc-file input[type=file]::file-selector-button:hover{background:#FAF9F6;border-color:var(--brand)}
+
+  /* ===== Buscador ===== */
+  .rc-search{display:flex;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+  .rc-search{position:relative}
+  .rc-search-ico{position:absolute;left:16px;top:50%;transform:translateY(-50%);
+    color:var(--muted);display:flex;pointer-events:none}
+  .rc-search input[type=text]{flex:1;min-width:240px;padding:12px 14px 12px 44px;
+    border:1px solid var(--line-2);border-radius:11px;background:var(--card);font:inherit;
+    font-size:.9rem;color:var(--text);box-shadow:var(--shadow);transition:border-color .15s,box-shadow .15s}
+  .rc-search input[type=text]::placeholder{color:var(--muted)}
+  .rc-search input[type=text]:focus{outline:none;border-color:var(--brand);
+    box-shadow:0 0 0 3px var(--brand-soft)}
+  @media(max-width:640px){
+    .rc-subir{flex-direction:column;align-items:stretch}
+    .rc-subir-acc{justify-content:space-between}
+  }
+</style>
 
 <div class="panel">
   <div class="tabla-scroll">
@@ -317,14 +359,14 @@ require __DIR__ . '/header.php';
     <tbody>
       <?php foreach ($docs as $d): ?>
         <tr>
-          <td><strong style="color:#2E7D4F"><?= e($d['rc']) ?></strong></td>
+          <td><strong style="color:var(--accent)"><?= e($d['rc']) ?></strong></td>
           <td>
             <?php if (!empty($d['facturas'])): ?>
               <?= e(str_replace(',', ', ', $d['facturas'])) ?>
             <?php else: ?>
-              <span style="color:#B26B00">— sin vincular</span>
+              <span style="color:var(--amber)">— sin vincular</span>
             <?php endif; ?>
-            <button type="button" class="rc-edit-btn" data-id="<?= (int) $d['id'] ?>" data-rc="<?= e($d['rc']) ?>" data-archivo="<?= e($d['nombre_original'] ?: $d['archivo']) ?>" data-facturas="<?= e($d['facturas'] ?? '') ?>" style="margin-left:6px;font-size:.8rem;color:#1565C0;background:none;border:none;cursor:pointer;padding:0;text-decoration:underline">✏️ editar</button>
+            <button type="button" class="rc-edit-btn" data-id="<?= (int) $d['id'] ?>" data-rc="<?= e($d['rc']) ?>" data-archivo="<?= e($d['nombre_original'] ?: $d['archivo']) ?>" data-facturas="<?= e($d['facturas'] ?? '') ?>" style="margin-left:6px;font-size:.8rem;color:var(--indigo);background:none;border:none;cursor:pointer;padding:0;text-decoration:underline">✏️ editar</button>
           </td>
           <td><?= e($d['nombre_original'] ?: $d['archivo']) ?></td>
           <td style="white-space:nowrap"><?= e(rc_fmt_peso($d['tamano'])) ?></td>
@@ -367,7 +409,7 @@ require __DIR__ . '/header.php';
 <div id="rcModal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.45);align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto">
   <div style="background:#fff;border-radius:12px;max-width:520px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:22px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-      <strong style="font-size:1.05rem">Editar facturas del RC <span id="rcModalRc" style="color:#2E7D4F"></span></strong>
+      <strong style="font-size:1.05rem">Editar facturas del RC <span id="rcModalRc" style="color:var(--accent)"></span></strong>
       <button type="button" id="rcModalX" style="background:none;border:none;font-size:1.4rem;line-height:1;cursor:pointer;color:#888">&times;</button>
     </div>
     <p id="rcModalArchivo" style="margin:0 0 14px;color:var(--muted);font-size:.88rem"></p>
