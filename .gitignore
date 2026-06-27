@@ -1,0 +1,29 @@
+# === CREDENCIALES Y SECRETOS (NUNCA subir) ===
+/config/config.php
+/config/config.php.bak
+/config/*.bak
+crear_admin.php
+crear_*.php
+reprocesar_*.php
+
+# === Subidas de usuarios (PDFs, recibos) ===
+/uploads/*
+!/uploads/.htaccess
+!/uploads/index.html
+
+# === Dependencias (se reinstalan con composer) ===
+/vendor/
+
+# === Logs ===
+error_log
+*.log
+/admin/error_log
+
+# === Backups y temporales ===
+*.bak
+*_backup.php
+*~
+.DS_Store
+
+# === Archivos del sistema ===
+.user.ini
