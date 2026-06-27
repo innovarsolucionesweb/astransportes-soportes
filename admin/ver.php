@@ -12,6 +12,7 @@ if (!$f) {
 
 require_once __DIR__ . '/../includes/cartera.php';
 require_once __DIR__ . '/../includes/abonos.php';
+require_once __DIR__ . '/../includes/notificaciones.php';
 
 $msg = '';
 
@@ -56,6 +57,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':ga' => date('Y-m-d H:i:s'),
                     ':m'  => $movId,
                 ]);
+
+                // Sincronizar el RC con la factura del soporte (fuente central).
+                // Si la factura ya tenia OTRO RC, rc_set_factura() genera notificacion.
+                $facSop = trim((string) ($f['factura_aplicada_ref'] ?? ($f['numero_factura'] ?? '')));
+                if ($rcVal !== '' && $facSop !== '' && function_exists('rc_set_factura')) {
+                    $tipoSop = (string) ($f['factura_aplicada_tabla'] ?? '');
+                    rc_set_factura($facSop, $rcVal, $tipoSop !== '' ? $tipoSop : null, $u['nombre'] ?? null);
+                }
             }
             redir('ver.php?id=' . $id . '&ok=enlazado');
         }
