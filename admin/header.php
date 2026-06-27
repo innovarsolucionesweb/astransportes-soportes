@@ -20,6 +20,15 @@ foreach (preg_split('/\s+/', trim((string)($u['nombre'] ?? ''))) as $w) {
     if ($w !== '') { $ini .= mb_strtoupper(mb_substr($w, 0, 1)); }
 }
 $ini = mb_substr($ini, 0, 2) ?: 'U';
+
+// Notificaciones pendientes (para la campana)
+$nfPend = 0;
+if (is_file(__DIR__ . '/../includes/notificaciones.php')) {
+    require_once __DIR__ . '/../includes/notificaciones.php';
+    $nfAdmin = function_exists('es_admin') && es_admin();
+    $nfPend  = function_exists('notif_contar_pendientes')
+        ? notif_contar_pendientes($u['nombre'] ?? null, $nfAdmin) : 0;
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -171,6 +180,15 @@ $ini = mb_substr($ini, 0, 2) ?: 'U';
     .stats .stat:nth-child(3){border-left:none}
     .tabla-scroll{overflow-x:auto}table{min-width:640px}
   }
+  /* ===== Campana de notificaciones ===== */
+  .nf-bell{position:relative;display:flex;align-items:center;justify-content:center;
+    width:40px;height:40px;border-radius:10px;color:var(--text-2);text-decoration:none;
+    transition:background .15s,color .15s;flex:0 0 auto}
+  .nf-bell:hover{background:#F2F1ED;color:var(--text)}
+  .nf-badge{position:absolute;top:4px;right:4px;min-width:17px;height:17px;padding:0 4px;
+    border-radius:9px;background:var(--danger);color:#fff;font-size:.66rem;font-weight:800;
+    display:flex;align-items:center;justify-content:center;line-height:1;
+    box-shadow:0 0 0 2px #fff}
 </style>
 </head>
 <body>
@@ -190,6 +208,11 @@ $ini = mb_substr($ini, 0, 2) ?: 'U';
         <a class="<?= $onUsr ? 'on' : '' ?>" href="usuarios.php">Usuarios</a>
       <?php endif; ?>
     </nav>
+
+    <a class="nf-bell" href="notificaciones.php" title="Notificaciones" aria-label="Notificaciones">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+      <?php if ($nfPend > 0): ?><span class="nf-badge"><?= $nfPend > 99 ? '99+' : (int) $nfPend ?></span><?php endif; ?>
+    </a>
 
     <details class="quien">
       <summary>
