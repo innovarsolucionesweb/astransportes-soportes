@@ -12,6 +12,7 @@
  */
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/../includes/cartera.php';
+require_once __DIR__ . '/../includes/notificaciones.php';
 
 $titulo = 'Facturas pagadas';
 
@@ -77,20 +78,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array(($_POST['accion'] ?? ''), 
     $u2 = function_exists('usuario_actual') ? usuario_actual() : ['nombre' => null];
     if ($facRef !== '') {
         if (($_POST['accion'] ?? '') === 'cambiar_rc') {
+            // Quitar el RC de esta factura (para volver a capturarlo)
             try { db()->prepare('DELETE FROM rc_facturas WHERE factura_ref = :f')->execute([':f' => $facRef]); }
             catch (Throwable $e) { /* noop */ }
+            try { db()->prepare("UPDATE extracto_movs SET rc = NULL WHERE factura_aplicada_ref = :f")->execute([':f' => $facRef]); }
+            catch (Throwable $e) { /* noop */ }
         } else {
+            // Guardar RC vía función central (sincroniza + detecta conflictos)
             $rcNew = trim((string) ($_POST['rc'] ?? ''));
-            $rcNew = substr($rcNew, 0, 60);
-            if ($rcNew !== '') {
-                try {
-                    db()->prepare(
-                        'INSERT INTO rc_facturas (factura_ref, cartera_tipo, rc, guardado_por)
-                         VALUES (:f, :t, :rc, :u)
-                         ON DUPLICATE KEY UPDATE rc = VALUES(rc), cartera_tipo = VALUES(cartera_tipo),
-                                                 guardado_por = VALUES(guardado_por), guardado_at = NOW()'
-                    )->execute([':f' => $facRef, ':t' => $rcTipo !== '' ? $rcTipo : null, ':rc' => $rcNew, ':u' => $u2['nombre'] ?? null]);
-                } catch (Throwable $e) { /* noop */ }
+            if ($rcNew !== '' && function_exists('rc_set_factura')) {
+                $res = rc_set_factura($facRef, $rcNew, $rcTipo !== '' ? $rcTipo : null, $u2['nombre'] ?? null);
+                // Si hubo conflicto, se generó una notificación automáticamente.
+                $_SESSION['rc_flash'] = $res['mensaje'] ?? '';
             }
         }
     }
