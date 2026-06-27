@@ -211,22 +211,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'subir
     }
 }
 
-/* ===================== Doc en edición (si ?editar=ID) ===================== */
-$editDoc = null;
-if (isset($_GET['editar'])) {
-    $st = db()->prepare('SELECT id, rc, facturas, nombre_original FROM rc_pdfs WHERE id = :id LIMIT 1');
-    $st->execute([':id' => (int) $_GET['editar']]);
-    $editDoc = $st->fetch() ?: null;
-}
-
 /* ===================== Lista + buscador + paginación ===================== */
 $q = trim((string) ($_GET['q'] ?? ''));
 $pagina = max(1, (int) ($_GET['p'] ?? 1));
 $docs = []; $totalDocs = 0; $totalFiltrado = 0; $totalPaginas = 1;
 try {
     if ($q !== '') {
-        $cnt = db()->prepare('SELECT COUNT(*) FROM rc_pdfs WHERE rc LIKE :q OR nombre_original LIKE :q OR facturas LIKE :q');
-        $cnt->execute([':q' => '%'.$q.'%']);
+        $cnt = db()->prepare('SELECT COUNT(*) FROM rc_pdfs WHERE rc LIKE :q1 OR nombre_original LIKE :q2 OR facturas LIKE :q3');
+        $cnt->execute([':q1' => '%'.$q.'%', ':q2' => '%'.$q.'%', ':q3' => '%'.$q.'%']);
         $totalFiltrado = (int) $cnt->fetchColumn();
     } else {
         $totalFiltrado = (int) db()->query('SELECT COUNT(*) FROM rc_pdfs')->fetchColumn();
@@ -238,10 +230,12 @@ try {
     if ($q !== '') {
         $st = db()->prepare(
             'SELECT id, rc, facturas, archivo, nombre_original, tamano, subido_por, subido_at
-               FROM rc_pdfs WHERE rc LIKE :q OR nombre_original LIKE :q OR facturas LIKE :q
+               FROM rc_pdfs WHERE rc LIKE :q1 OR nombre_original LIKE :q2 OR facturas LIKE :q3
               ORDER BY subido_at DESC, id DESC LIMIT :lim OFFSET :off'
         );
-        $st->bindValue(':q', '%'.$q.'%', PDO::PARAM_STR);
+        $st->bindValue(':q1', '%'.$q.'%', PDO::PARAM_STR);
+        $st->bindValue(':q2', '%'.$q.'%', PDO::PARAM_STR);
+        $st->bindValue(':q3', '%'.$q.'%', PDO::PARAM_STR);
     } else {
         $st = db()->prepare(
             'SELECT id, rc, facturas, archivo, nombre_original, tamano, subido_por, subido_at
@@ -293,21 +287,6 @@ require __DIR__ . '/header.php';
   </div>
 <?php endif; ?>
 
-<?php if ($editDoc !== null): ?>
-  <div class="panel" style="border-left:4px solid #2E7D4F">
-    <strong>Editar facturas del RC <?= e($editDoc['rc']) ?></strong>
-    <p style="margin:6px 0 10px;color:var(--muted)">Archivo: <?= e($editDoc['nombre_original'] ?: '—') ?>. Escribe las facturas separadas por coma o espacio (ej. <code>E57554, E57385</code>). Lo que dejes aquí reemplaza la lista actual de este RC.</p>
-    <form method="post" style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">
-      <?= csrf_campo() ?>
-      <input type="hidden" name="accion" value="editar_facturas">
-      <input type="hidden" name="id" value="<?= (int) $editDoc['id'] ?>">
-      <input type="text" name="facturas" value="<?= e($editDoc['facturas'] ?? '') ?>" placeholder="E57554, E57385" style="flex:1;min-width:280px;padding:9px 12px;border:1px solid #ccc;border-radius:8px">
-      <button class="btn" type="submit">Guardar facturas</button>
-      <a class="btn gh" href="recibos_caja.php<?= $q !== '' ? '?q='.urlencode($q) : '' ?>">Cancelar</a>
-    </form>
-  </div>
-<?php endif; ?>
-
 <form method="post" enctype="multipart/form-data" class="subir panel">
   <?= csrf_campo() ?>
   <input type="hidden" name="accion" value="subir">
@@ -345,7 +324,7 @@ require __DIR__ . '/header.php';
             <?php else: ?>
               <span style="color:#B26B00">— sin vincular</span>
             <?php endif; ?>
-            <a href="recibos_caja.php?editar=<?= (int) $d['id'] ?><?= $q !== '' ? '&q='.urlencode($q) : '' ?>" style="margin-left:6px;font-size:.8rem;color:#1565C0;text-decoration:none">✏️ editar</a>
+            <button type="button" class="rc-edit-btn" data-id="<?= (int) $d['id'] ?>" data-rc="<?= e($d['rc']) ?>" data-archivo="<?= e($d['nombre_original'] ?: $d['archivo']) ?>" data-facturas="<?= e($d['facturas'] ?? '') ?>" style="margin-left:6px;font-size:.8rem;color:#1565C0;background:none;border:none;cursor:pointer;padding:0;text-decoration:underline">✏️ editar</button>
           </td>
           <td><?= e($d['nombre_original'] ?: $d['archivo']) ?></td>
           <td style="white-space:nowrap"><?= e(rc_fmt_peso($d['tamano'])) ?></td>
@@ -383,4 +362,55 @@ require __DIR__ . '/header.php';
     <?php endif; ?>
   </p>
 </div>
+
+<!-- Modal: editar facturas de un RC -->
+<div id="rcModal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.45);align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto">
+  <div style="background:#fff;border-radius:12px;max-width:520px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:22px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <strong style="font-size:1.05rem">Editar facturas del RC <span id="rcModalRc" style="color:#2E7D4F"></span></strong>
+      <button type="button" id="rcModalX" style="background:none;border:none;font-size:1.4rem;line-height:1;cursor:pointer;color:#888">&times;</button>
+    </div>
+    <p id="rcModalArchivo" style="margin:0 0 14px;color:var(--muted);font-size:.88rem"></p>
+    <form method="post">
+      <?= csrf_campo() ?>
+      <input type="hidden" name="accion" value="editar_facturas">
+      <input type="hidden" name="id" id="rcModalId" value="">
+      <label style="display:block;font-size:.85rem;color:#555;margin-bottom:6px">Facturas (separadas por coma o espacio):</label>
+      <input type="text" name="facturas" id="rcModalFacturas" placeholder="E57554, E57385" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #ccc;border-radius:8px;margin-bottom:6px">
+      <p style="margin:0 0 16px;color:var(--muted);font-size:.78rem">Lo que dejes aquí reemplaza la lista actual de este RC. Las facturas que no existan en facturación se guardan igual, con un aviso.</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" id="rcModalCancel" class="btn gh">Cancelar</button>
+        <button type="submit" class="btn">Guardar facturas</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  var modal = document.getElementById('rcModal');
+  var fId = document.getElementById('rcModalId');
+  var fRc = document.getElementById('rcModalRc');
+  var fArch = document.getElementById('rcModalArchivo');
+  var fFac = document.getElementById('rcModalFacturas');
+
+  function abrir(btn) {
+    fId.value = btn.getAttribute('data-id');
+    fRc.textContent = btn.getAttribute('data-rc');
+    fArch.textContent = 'Archivo: ' + (btn.getAttribute('data-archivo') || '—');
+    fFac.value = (btn.getAttribute('data-facturas') || '').split(',').join(', ');
+    modal.style.display = 'flex';
+    setTimeout(function () { fFac.focus(); }, 50);
+  }
+  function cerrar() { modal.style.display = 'none'; }
+
+  document.querySelectorAll('.rc-edit-btn').forEach(function (b) {
+    b.addEventListener('click', function () { abrir(b); });
+  });
+  document.getElementById('rcModalX').addEventListener('click', cerrar);
+  document.getElementById('rcModalCancel').addEventListener('click', cerrar);
+  modal.addEventListener('click', function (e) { if (e.target === modal) cerrar(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrar(); });
+})();
+</script>
 <?php require __DIR__ . '/footer.php'; ?>
